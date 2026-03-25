@@ -34,9 +34,6 @@ const ExpirationBadge = {
                      :style="{ width: percent + '%' }">
                 </div>
             </div>
-            <div class="expired-icon" v-if="percent === 100">
-                <i class="bi bi-x-circle-fill"></i>
-            </div>
         </div>
         <div v-else class="exp-track">
             <div class="exp-fill" :class="barClass"

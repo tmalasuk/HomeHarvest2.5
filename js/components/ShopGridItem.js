@@ -18,8 +18,6 @@ const ShopGridItem = {
         confirmLabel: { type: String, required: true },
         organizeMode: { type: Boolean, required: true },
         showEmptyCats: { type: Boolean, required: true },
-        addingCat: { type: Boolean, required: true },
-        invalidInput: { type: Boolean, required: true },
         selectedCategoryGrocery: { type: Object, default: () => ({ name: '' }) },
         isDesktop: { type: Boolean, required: true },
         isMobile: { type: Boolean, required: true },
@@ -28,7 +26,6 @@ const ShopGridItem = {
 
     emits: [
         'select-category',
-        'end-adding-cat',
         'edit-category',
         'change-save-state',
         'update-move-category',
@@ -39,14 +36,12 @@ const ShopGridItem = {
     ],
 
     data() {
-        return { flashIndex: null };
+        return {};
     },
 
     methods: {
-        handleCategoryClick(cat, index) {
+        handleCategoryClick(cat) {
             this.$emit('select-category', cat);
-            this.flashIndex = index;
-            setTimeout(() => { this.flashIndex = null; }, 450);
         },
     },
 
@@ -56,25 +51,13 @@ const ShopGridItem = {
                     v-if="cat.products.length != 0 || showEmptyCats"
                     :class="{ 'empty-cat': cat.products.length === 0 }">
                 <div class="sort-box">
-                    <div class="category-header" :class="{ 'cat-flash': flashIndex === index }" @click="handleCategoryClick(cat, index)">
-                        <span class="grip" v-if="organizeMode && !addingCat" @click.stop><i class="bi bi-grip-horizontal"></i></span>
-                        <input
-                            v-show="addingCat && index === 0"
-                            type="text"
-                            :class="{ 'input-error': invalidInput }"
-                            ref="shopCatInput"
-                            v-model="categories[index].name"
-                            placeholder="Category name"
-                            @blur="$emit('end-adding-cat', { category: categories[index], index })"
-                            @keydown.enter.prevent="$emit('end-adding-cat', { category: categories[index], index })" />
-                        <span :class="{ 'd-none': addingCat && index === 0 , 'active-header': selectedCategoryGrocery.name == cat.name}">{{cat.name}}</span>
+                    <div class="category-header" @click="handleCategoryClick(cat)">
+                        <span class="grip" v-if="organizeMode" @click.stop><i class="bi bi-grip-horizontal"></i></span>
+                        <span :class="{ 'active-header': selectedCategoryGrocery.name == cat.name }">{{ cat.name }}</span>
                         <div class="wrap">
-                            <!-- TODO: make modal a component -->
                             <i class="bi bi-pencil-square"
-                                data-bs-toggle="modal"
-                                data-bs-target="#editCatModal"
                                 @click.stop="$emit('edit-category', categories.find(c => c.id === cat.id))"
-                                v-show="organizeMode && cat.name !== 'Misc' && !addingCat">
+                                v-show="organizeMode && cat.custom">
                             </i>
                         </div>
                     </div>
@@ -106,9 +89,9 @@ const ShopGridItem = {
                         </label>
                         <transition name="item-swap" mode="out-in">
                             <div class="item-count" v-if="!product.bought" :key="'qty'">
-                                <i class="bi bi-dash" @click="$emit('qty-decrease', product)"></i>
+                                <i :class="product.qty === 1 ? 'bi bi-trash-fill' : 'bi bi-dash-lg'" @click="$emit('qty-decrease', product)"></i>
                                 <p class="number">{{product.qty}}</p>
-                                <i class="bi bi-plus" @click="$emit('qty-increase', product)"></i>
+                                <i class="bi bi-plus-lg" @click="$emit('qty-increase', product)"></i>
                             </div>
                             <duration-input
                                 v-else

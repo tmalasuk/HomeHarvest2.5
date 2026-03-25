@@ -23,6 +23,36 @@ $(document).ready(function () {
         $(this).addClass('active');
 
         moveIndicator($(this));
+
+        const target = $(this).data('bs-target');
+        $('.tab-pane.active').removeClass('show active');
+        $(target).addClass('show active');
+
+        $('.ixiun-footer').toggleClass('footer-fixed', target !== '#pantry');
+
+        if (target === '#recipes' && !$('.recipe-mode-indicator').data('initialized')) {
+            setTimeout(() => {
+                moveRecipeModeIndicator($('.recipe-mode-toggle button').first());
+                $('.recipe-mode-indicator').data('initialized', true);
+            }, 0);
+        }
+    });
+
+    // -------- RECIPE MODE INDICATOR ---------
+    function moveRecipeModeIndicator($btn) {
+        const btnLeft = $btn.position().left;
+        const btnWidth = $btn.outerWidth();
+        const indicatorWidth = btnWidth * 0.4;
+        const centeredLeft = btnLeft + (btnWidth / 2) - (indicatorWidth / 2);
+
+        $('.recipe-mode-indicator').css({
+            width: indicatorWidth,
+            transform: `translateX(${centeredLeft}px)`
+        });
+    }
+
+    $('.recipe-mode-toggle button').on('click', function () {
+        moveRecipeModeIndicator($(this));
     });
 
     //---------GROCERY TABS

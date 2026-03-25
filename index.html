@@ -6,6 +6,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>HomeHarvest</title>
     <link rel="stylesheet" href="/css/app.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&family=Sacramento&display=swap" rel="stylesheet">
+    <script>
+        const ua = navigator.userAgent;
+        if (ua.includes('Firefox') || ua.includes('OPR') || (ua.includes('Safari') && !ua.includes('Chrome')))
+            document.documentElement.classList.add('firefox');
+    </script>
 </head>
 
 <body>
@@ -13,7 +21,8 @@
         <div class="wrapper">
             <header class="d-flex main-header">
                 <div class="logo">
-                    <h1>HomeHarvest</h1>
+                    <img src="/img/HH_icon.png" alt="HomeHarvest icon" class="logo-icon">
+                    <h1><span class="logo-home">Home</span><span class="logo-harvest">Harvest</span></h1>
                 </div>
                 <theme-toggle></theme-toggle>
                 <ul class="nav nav-tabs" id="myTab" role="tablist">
@@ -63,7 +72,7 @@
 
                     </div>
                     <button id="addItemBtn" @click="openAddModal('pantry')">
-                        <i class="bi bi-plus-lg icon-spin"></i>Item
+                        <i class="bi bi-plus-lg icon-spin"></i>Add Item
                     </button>
 
                     <form class="desktop-search" role="search" @submit.prevent>
@@ -80,99 +89,433 @@
             <!-- GROCERY LIST -->
             <section class="tab-pane fade" id="grocery" role="tabpanel" aria-labelledby="grocery-tab">
                 <div class="section-content">
-                    <shop-section
-                        :sorted-by-cat="sortedByCat"
-                        :adding-cat="addingCat"
-                        :invalid-input="invalidInput"
-                        :categories="categories"
-                        :filtered-shopping-list="filteredShoppingList"
-                        :save-state="saveState"
-                        :move-categories="moveCategories"
-                        :selected-category-move="selectedCategoryMove"
-                        :confirm-visible="confirmVisible"
-                        :confirm-label="confirmLabel"
-                        :selected-category-grocery="selectedCategoryGrocery"
-                        :is-desktop="isDesktop"
-                        :is-mobile="isMobile"
-                        :has-bought="boughtItems.length > 0"
-                        :units="units"
-                        @check-all="checkAllMethod"
-                        @add-category="addCategoryShop()"
-                        @change-save-state="changeSaveState($event)"
-                        @update-move-category="updateMoveCat($event)"
-                        @run-action="runActionAndReset"
-                        @select-category="selectCategoryGrocery($event)"
-                        @end-adding-cat="endAddingCat($event.category, $event.index)"
-                        @edit-category="selectedCategoryGrocery = $event; editCategoryName = $event.name"
-                        @reorder-categories="categories = $event"
-                        @qty-increase="increaseQty($event)"
-                        @qty-decrease="lowerQty($event)"
-                        @update-expiration="updateExpiration($event)"
-                        @add-to-pantry="addBoughtToPantry"
+                    <shop-section :sorted-by-cat="sortedByCat"
+                        :categories="categories" :filtered-shopping-list="filteredShoppingList" :save-state="saveState"
+                        :move-categories="moveCategories" :selected-category-move="selectedCategoryMove"
+                        :confirm-visible="confirmVisible" :confirm-label="confirmLabel"
+                        :selected-category-grocery="selectedCategoryGrocery" :is-desktop="isDesktop"
+                        :is-mobile="isMobile" :has-bought="boughtItems.length > 0" :units="units"
+                        @check-all="checkAllMethod" @add-category="showAddCatModal = true"
+                        @change-save-state="changeSaveState($event)" @update-move-category="updateMoveCat($event)"
+                        @run-action="runActionAndReset" @select-category="selectCategoryGrocery($event)"
+                        @edit-category="openEditCatModal($event)" @reorder-categories="categories = $event"
+                        @qty-increase="increaseQty($event)" @qty-decrease="lowerQty($event)"
+                        @update-expiration="updateExpiration($event)" @add-to-pantry="addBoughtToPantry"
                         @update:selected-category-grocery="selectedCategoryGrocery = $event"
                         @add-item="openAddModal('grocery')">
                     </shop-section>
+
 
                 </div>
             </section>
             <!-- RECIPES -->
             <section class="tab-pane fade" id="recipes" role="tabpanel" aria-labelledby="recipes-tab">
-                <div class="container">
-                    <header>
-                        <h3>Recipes</h3>
-                        <div class="filter-group">
-                            <button class="tag selected">Expiring Soon</button>
-                            <button class="tag">Large Qty</button>
-                            <button class="tag">Healthy</button>
-                            <button class="tag">Dairy-free</button>
-                            <button class="tag">Vegetarian</button>
+
+                <!-- Mode Toggle -->
+                <div class="recipe-mode-toggle">
+                    <button :class="{ active: recipeMode === 'book' }" @click="recipeMode = 'book'; selectedBookRecipe = null">
+                        <span>Recipe Book</span>
+                    </button>
+                    <button :class="{ active: recipeMode === 'discover' }" @click="recipeMode = 'discover'">
+                        <span>Discover</span>
+                    </button>
+                    <span class="recipe-mode-indicator"></span>
+                </div>
+
+                <!-- ── BOOK / DISCOVER MODE ── -->
+                <transition name="tab-fade" mode="out-in">
+                <div v-if="recipeMode === 'book'" key="book" class="recipe-book">
+
+                    <!-- Book Detail View -->
+                    <div v-if="selectedBookRecipe" class="book-detail-view">
+
+                        <!-- Full-width photo -->
+                        <div class="book-recipe-photo-full" :style="recipeCardStyle(selectedBookRecipe)">
+                            <img v-if="selectedBookRecipe.photo" :src="selectedBookRecipe.photo" :alt="selectedBookRecipe.name">
+                            <div v-else class="photo-placeholder-full">
+                                <i class="bi bi-image"></i>
+                                <span>No photo yet</span>
+                            </div>
                         </div>
 
-                        <div id="recipe-menu">
-                            <h4 class="recipe-link" data-recipe="Apple Cinnamon Oatmeal">#1. Apple Cinnamon Oatmeal
-                            </h4>
-                            <h4 class="recipe-link" data-recipe="Apple Pancakes">#2. Apple Pancakes</h4>
-                            <h4 class="recipe-link" data-recipe="Baked Apples with Cream">#3. Baked Apples with
-                                Cream</h4>
-                            <h4 class="recipe-link" data-recipe="Apple Smoothie">#4. Apple Smoothie</h4>
-                            <h4 class="recipe-link" data-recipe="Apple Custard / Bread Pudding">#5. Apple Custard /
-                                Bread Pudding</h4>
+                        <!-- Action bar -->
+                        <div class="book-detail-action-bar">
+                            <button class="back-btn" @click="selectedBookRecipe = null">
+                                <i class="bi bi-arrow-left"></i> Back to Book
+                            </button>
+                            <label class="upload-photo-btn">
+                                <i class="bi bi-camera"></i> Upload Photo
+                                <input type="file" accept="image/*" style="display:none">
+                            </label>
                         </div>
 
-                    </header>
-                    <div id="recipe-display-area">
+                        <!-- Recipe card -->
+                        <div class="book-recipe-card-content">
 
+                            <div class="book-recipe-card-header">
+                                <h1 class="recipe-card-title">{{ selectedBookRecipe.name }}</h1>
+                                <div class="recipe-card-stats">
+                                    <span>SERVES: {{ selectedBookRecipe.servings }}</span>
+                                    <span class="stat-divider">|</span>
+                                    <span>PREP TIME: {{ selectedBookRecipe.prepTime }}M</span>
+                                    <span class="stat-divider">|</span>
+                                    <span>COOK TIME: {{ selectedBookRecipe.cookTime }}M</span>
+                                </div>
+                                <p v-if="selectedBookRecipe.description" class="recipe-card-desc">{{ selectedBookRecipe.description }}</p>
+                                <div v-if="selectedBookRecipe.categories && selectedBookRecipe.categories.length" class="book-recipe-tags">
+                                    <span v-for="cat in selectedBookRecipe.categories" :key="cat" class="tag">{{ cat }}</span>
+                                </div>
+                            </div>
+
+                            <hr class="recipe-divider">
+
+                            <div class="recipe-card-columns">
+                                <div class="recipe-card-ingredients">
+                                    <h3 class="recipe-col-title">Ingredients</h3>
+                                    <div class="ingredient-row" v-for="ingredient in selectedBookRecipe.ingredients" :key="ingredient.name">
+                                        <span class="ing-qty">{{ ingredient.qty }} {{ ingredient.unit }}</span>
+                                        <span class="ing-name">{{ ingredient.name }}</span>
+                                        <i class="bi bi-check-circle-fill ing-in-pantry" v-if="isIngredientInPantry(ingredient.name)"></i>
+                                        <i class="bi bi-cart-fill ing-on-list"
+                                            v-else-if="isIngredientOnShoppingList(ingredient.name)"
+                                            :class="{ 'just-added': newlyAddedIngredients.includes(ingredient.name) }"
+                                            :style="newlyAddedIngredients.includes(ingredient.name) ? { animationDelay: newlyAddedIngredients.indexOf(ingredient.name) * 150 + 'ms' } : {}">
+                                        </i>
+                                    </div>
+                                    <div class="add-to-grocery-wrap">
+                                        <button class="add-to-grocery-btn" @click="addRecipeToGroceryList(selectedBookRecipe)">
+                                            <i class="bi bi-cart-plus"></i> Add to My Grocery List
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="recipe-card-divider"></div>
+
+                                <div class="recipe-card-directions">
+                                    <h3 class="recipe-col-title">Directions</h3>
+                                    <div class="direction-row" v-for="(step, i) in selectedBookRecipe.instructions" :key="i">
+                                        <span class="step-num">{{ i + 1 }}.</span>
+                                        <span class="step-text">{{ step }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div v-if="selectedBookRecipe.notes" class="book-recipe-notes">
+                                <h4>Notes</h4>
+                                <p>{{ selectedBookRecipe.notes }}</p>
+                            </div>
+
+                        </div>
                     </div>
 
+                    <!-- Book Main View -->
+                    <div v-else class="book-main-view">
+
+                        <!-- Actions bar -->
+                        <div class="recipe-book-actions">
+                            <button class="recipe-action-btn first-btn" @click="showAddRecipeModal = true">
+                                <i class="bi bi-plus-lg"></i> <span>New Recipe</span>
+                            </button>
+                            <button class="recipe-action-btn" @click="showImportUrlModal = true">
+                                <i class="bi bi-link-45deg"></i> <span>Import URL</span>
+                            </button>
+                            <div class="recipe-book-search">
+                                <i class="bi bi-search"></i>
+                                <input type="text" placeholder="Search your recipes..." v-model="recipeBookSearch">
+                            </div>
+                        </div>
+
+                        <!-- Search results -->
+                        <div v-if="recipeBookSearch" class="book-search-results">
+                            <p class="search-label">Results for "{{ recipeBookSearch }}"</p>
+                            <div class="book-cards-row">
+                                <div class="recipe-book-card" v-for="(recipe, index) in filteredBookRecipes" :key="recipe.id" :style="{ '--i': index }" @click="selectedBookRecipe = recipe">
+                                    <div class="card-photo" :style="recipeCardStyle(recipe)">
+                                        <img v-if="recipe.photo" :src="recipe.photo" :alt="recipe.name">
+                                        <div v-else class="card-photo-placeholder">
+                                            <i class="bi bi-journal-richtext"></i>
+                                        </div>
+                                        <span v-if="recipe.categories && recipe.categories.length" class="meal-type-pill">{{ recipe.categories[0] }}</span>
+                                    </div>
+                                    <div class="card-info">
+                                        <span class="card-name">{{ recipe.name }}</span>
+                                        <span class="card-meta">{{ recipe.prepTime + recipe.cookTime }} min · {{ recipe.servings }} servings</span>
+                                    </div>
+                                </div>
+                                <p v-if="filteredBookRecipes.length === 0" class="empty-msg">No saved recipes match "{{ recipeBookSearch }}"</p>
+                            </div>
+                        </div>
+
+                        <!-- Recently Saved -->
+                        <div v-if="!recipeBookSearch && recentlySaved.length > 0" class="recently-saved">
+                            <h4 class="section-label">Recently Saved</h4>
+                            <div class="recently-saved-scroll">
+                                <div class="recipe-book-card" v-for="(recipe, index) in recentlySaved" :key="recipe.id" :style="{ '--i': index }" @click="selectedBookRecipe = recipe">
+                                    <div class="card-photo" :style="recipeCardStyle(recipe)">
+                                        <img v-if="recipe.photo" :src="recipe.photo" :alt="recipe.name">
+                                        <div v-else class="card-photo-placeholder">
+                                            <i class="bi bi-journal-richtext"></i>
+                                        </div>
+                                    </div>
+                                    <div class="card-info">
+                                        <span class="card-name">{{ recipe.name }}</span>
+                                        <span class="card-meta">{{ recipe.prepTime + recipe.cookTime }} min · {{ recipe.servings }} servings</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Empty state -->
+                        <div v-if="!recipeBookSearch && recipes.length === 0" class="book-empty">
+                            <i class="bi bi-journal-text"></i>
+                            <p>No recipes saved yet.</p>
+                            <p>Save a recipe from Discover, or add one from scratch.</p>
+                        </div>
+
+                        <!-- Category Filters -->
+                        <div v-if="!recipeBookSearch" class="recipe-cat-filters">
+
+                            <!-- Normal mode -->
+                            <template v-if="!managingRecipeCats">
+                                <button v-for="cat in recipeCategories" :key="cat"
+                                    class="recipe-cat-chip"
+                                    :class="{ active: selectedRecipeCategories.includes(cat) }"
+                                    @click="toggleRecipeCategoryFilter(cat)">{{ cat }}</button>
+                                <button v-if="!showAddRecipeCategoryInput" class="recipe-cat-chip add-cat-chip" @click="showAddRecipeCategoryInput = true">
+                                    <i class="bi bi-plus"></i>
+                                </button>
+                                <div v-else class="recipe-cat-add-input">
+                                    <input type="text" v-model="newRecipeCategoryName" placeholder="New category..."
+                                        @keyup.enter="addCustomRecipeCategory"
+                                        @keyup.escape="showAddRecipeCategoryInput = false; newRecipeCategoryName = ''">
+                                    <button @click="addCustomRecipeCategory"><i class="bi bi-check2"></i></button>
+                                    <button @click="showAddRecipeCategoryInput = false; newRecipeCategoryName = ''"><i class="bi bi-x-lg"></i></button>
+                                </div>
+                                <button class="recipe-cat-chip manage-cats-btn" @click="managingRecipeCats = true" title="Edit categories">
+                                    <i class="bi bi-pencil"></i>
+                                </button>
+                            </template>
+
+                            <!-- Manage mode -->
+                            <template v-else>
+                                <template v-for="(cat, i) in recipeCategories" :key="cat">
+                                    <div v-if="editingRecipeCat === i" class="recipe-cat-add-input">
+                                        <input type="text" v-model="editingRecipeCatName"
+                                            @keyup.enter="saveRenameCat"
+                                            @keyup.escape="cancelRenameCat">
+                                        <button @click="saveRenameCat"><i class="bi bi-check2"></i></button>
+                                        <button @click="cancelRenameCat"><i class="bi bi-x-lg"></i></button>
+                                    </div>
+                                    <span v-else class="recipe-cat-chip manage-chip" @click="deleteRecipeCategory(cat)">
+                                        <span class="manage-chip-name">{{ cat }}</span>
+                                        <button class="chip-del">&times;</button>
+                                    </span>
+                                </template>
+                                <button class="recipe-cat-chip manage-cats-btn done-btn" @click="managingRecipeCats = false; cancelRenameCat()">Done</button>
+                            </template>
+
+                        </div>
+
+                        <!-- Recipe grid -->
+                        <div v-if="!recipeBookSearch" ref="recipeGrid" class="book-cards-flat">
+                            <div
+                                class="recipe-book-card"
+                                v-for="(recipe, index) in paginatedBookRecipes"
+                                :key="recipe.id"
+                                :style="{ '--i': index }"
+                                @click="selectedBookRecipe = recipe"
+                            >
+                                <div class="card-photo" :style="recipeCardStyle(recipe)">
+                                    <img v-if="recipe.photo" :src="recipe.photo" :alt="recipe.name">
+                                    <div v-else class="card-photo-placeholder">
+                                        <i class="bi bi-journal-richtext"></i>
+                                    </div>
+                                </div>
+                                <div class="card-info">
+                                    <span class="card-name">{{ recipe.name }}</span>
+                                    <span class="card-meta">{{ recipe.prepTime + recipe.cookTime }} min · {{ recipe.servings }} servings</span>
+                                </div>
+                            </div>
+                            <p v-if="paginatedBookRecipes.length === 0" class="empty-msg">No saved recipes match your filters.</p>
+                        </div>
+
+                        <!-- Pagination -->
+                        <div v-if="!recipeBookSearch && recipePageCount > 1" class="recipe-pagination">
+                            <button class="page-btn" :disabled="recipePage === 1" @click="recipePage--">
+                                <i class="bi bi-chevron-left"></i>
+                            </button>
+                            <button
+                                v-for="p in recipePageCount"
+                                :key="p"
+                                class="page-num"
+                                :class="{ active: recipePage === p }"
+                                @click="recipePage = p"
+                            >{{ p }}</button>
+                            <button class="page-btn" :disabled="recipePage === recipePageCount" @click="recipePage++">
+                                <i class="bi bi-chevron-right"></i>
+                            </button>
+                        </div>
+
+                    </div>
                 </div>
+
+                <!-- ── DISCOVER MODE ── -->
+                <div v-else key="discover" class="discover-view">
+
+                    <!-- Detail view when recipe selected -->
+                    <div v-if="selectedDiscoverRecipe" class="book-detail-view">
+
+                        <div class="book-recipe-photo-full" :style="recipeCardStyle(selectedDiscoverRecipe)">
+                            <img v-if="selectedDiscoverRecipe.photo" :src="selectedDiscoverRecipe.photo" :alt="selectedDiscoverRecipe.name">
+                            <div v-else class="photo-placeholder-full">
+                                <i class="bi bi-image"></i>
+                                <span>No photo yet</span>
+                            </div>
+                        </div>
+
+                        <div class="book-detail-action-bar">
+                            <button class="back-btn" @click="selectedDiscoverRecipe = null">
+                                <i class="bi bi-arrow-left"></i> Back to Discover
+                            </button>
+                            <button class="save-recipe-btn" :class="{ 'saved-state': selectedDiscoverRecipe.savedToBook }" @click="saveToBook(selectedDiscoverRecipe)" :disabled="selectedDiscoverRecipe.savedToBook">
+                                <i :class="selectedDiscoverRecipe.savedToBook ? 'bi bi-bookmark-fill' : 'bi bi-bookmark'"></i>
+                                {{ selectedDiscoverRecipe.savedToBook ? 'Saved to Book' : 'Save Recipe' }}
+                            </button>
+                        </div>
+
+                        <div class="book-recipe-card-content">
+                            <div class="book-recipe-card-header">
+                                <h1 class="recipe-card-title">{{ selectedDiscoverRecipe.name }}</h1>
+                                <div class="recipe-card-stats">
+                                    <span>SERVES: {{ selectedDiscoverRecipe.servings }}</span>
+                                    <span class="stat-divider">|</span>
+                                    <span>PREP TIME: {{ selectedDiscoverRecipe.prepTime }}M</span>
+                                    <span class="stat-divider">|</span>
+                                    <span>COOK TIME: {{ selectedDiscoverRecipe.cookTime }}M</span>
+                                </div>
+                                <p v-if="selectedDiscoverRecipe.description" class="recipe-card-desc">{{ selectedDiscoverRecipe.description }}</p>
+                            </div>
+
+                            <hr class="recipe-divider">
+
+                            <div class="recipe-card-columns">
+                                <div class="recipe-card-ingredients">
+                                    <h3 class="recipe-col-title">Ingredients</h3>
+                                    <div class="ingredient-row" v-for="ingredient in selectedDiscoverRecipe.ingredients" :key="ingredient.name">
+                                        <span class="ing-qty">{{ ingredient.qty }} {{ ingredient.unit }}</span>
+                                        <span class="ing-name">{{ ingredient.name }}</span>
+                                        <i class="bi bi-check-circle-fill ing-in-pantry" v-if="isIngredientInPantry(ingredient.name)"></i>
+                                        <i class="bi bi-cart-fill ing-on-list"
+                                            v-else-if="isIngredientOnShoppingList(ingredient.name)"
+                                            :class="{ 'just-added': newlyAddedIngredients.includes(ingredient.name) }"
+                                            :style="newlyAddedIngredients.includes(ingredient.name) ? { animationDelay: newlyAddedIngredients.indexOf(ingredient.name) * 150 + 'ms' } : {}">
+                                        </i>
+                                    </div>
+                                    <div class="add-to-grocery-wrap">
+                                        <button class="add-to-grocery-btn" @click="addRecipeToGroceryList(selectedDiscoverRecipe)">
+                                            <i class="bi bi-cart-plus"></i> Add to My Grocery List
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="recipe-card-divider"></div>
+                                <div class="recipe-card-directions">
+                                    <h3 class="recipe-col-title">Directions</h3>
+                                    <div class="direction-row" v-for="(step, i) in selectedDiscoverRecipe.instructions" :key="i">
+                                        <span class="step-num">{{ i + 1 }}.</span>
+                                        <span class="step-text">{{ step }}</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+
+                    <!-- Browse view -->
+                    <div v-else class="discover-browse">
+
+                        <!-- Expiring items context -->
+                        <div v-if="expiringPantryItems.length" class="discover-section">
+                            <div class="discover-section-header">
+                                <span class="discover-section-title">Using what's expiring</span>
+                                <div class="expiring-chips">
+                                    <span class="expiring-chip" v-for="item in expiringPantryItems" :key="item.name">{{ item.name }}</span>
+                                </div>
+                            </div>
+                            <div class="recently-saved-scroll">
+                                <div class="recipe-book-card" v-for="(recipe, index) in generatedRecipes.slice(0, 6)" :key="recipe.id"
+                                    :style="{ '--i': index }" @click="selectedDiscoverRecipe = recipe">
+                                    <div class="card-photo" :style="recipeCardStyle(recipe)">
+                                        <img v-if="recipe.photo" :src="recipe.photo" :alt="recipe.name">
+                                        <div v-else class="card-photo-placeholder">
+                                            <i class="bi bi-journal-richtext"></i>
+                                        </div>
+                                    </div>
+                                    <div class="card-info">
+                                        <span class="card-name">{{ recipe.name }}</span>
+                                        <span class="card-meta">{{ recipe.prepTime + recipe.cookTime }} min · {{ recipe.servings }} servings</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Prompt + generate -->
+                        <div class="discover-prompt-area">
+                            <div class="discover-section-header">
+                                <span class="discover-section-title">Ask for a recipe</span>
+                            </div>
+                            <!-- TODO: wire generate button to AI API call with discoverPrompt + expiringPantryItems -->
+                            <div class="discover-prompt-input">
+                                <textarea v-model="discoverPrompt" placeholder="e.g. something quick with chicken, or a cozy soup for tonight..."></textarea>
+                                <button class="discover-generate-btn">
+                                    <i class="bi bi-stars"></i> Generate
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                </transition>
+
             </section>
         </div>
 
         <!-- MODALS -->
-        <edit-item-modal :item-to-edit="itemToEdit" :product-of-edit-item="productOfEditItem" :categories="categories"
-            :units="units" @category-changed="categoryChanged($event.item, $event.product)"
+        <edit-item-modal :show="showEditModal" :item-to-edit="itemToEdit" :product-of-edit-item="productOfEditItem"
+            :categories="categories" :units="units" @close="showEditModal = false"
+            @category-changed="categoryChanged($event.item, $event.product)"
             @name-changed="stopEditingName($event.item, $event.product)">
-            </edit-item-modal>
-        <div class="modal fade" id="editCatModal" tabindex="-1" aria-labelledby="editCategory" aria-hidden="true">
-            <div class="modal-dialog">
-                <div class="modal-content">
-                    <div class="row">
-                        <label for="cat-name" class="col-10">Name</label>
-                        <div class="col-30 delete-cat"><button @click="deleteCategory" data-bs-dismiss="modal">delete
-                                category</button></div>
-                    </div>
-                    <input type="text" id="cat-name" v-model="editCategoryName">
-                    <div class="modal-footer border-0">
-                        <button type="button" class="btn btn-primary border-0" data-bs-dismiss="modal" id="editCatSave"
-                            @click="saveCategory"><i class="bi bi-floppy"></i> Save</button>
-                    </div>
-                </div>
-
-            </div>
-        </div>
-        <add-item-modal :modal-mode="modalMode" :categories="categories" :default-category="defaultCategory"
+        </edit-item-modal>
+        <edit-cat-modal :show="showEditCatModal" :category-name="editCategoryName"
+            @update:category-name="editCategoryName = $event" @save="saveCategory" @delete="deleteCategory"
+            @close="showEditCatModal = false">
+        </edit-cat-modal>
+        <add-cat-modal :show="showAddCatModal"
+            @close="showAddCatModal = false" @submit="submitNewCategory($event)">
+        </add-cat-modal>
+        <add-item-modal :modal-mode="modalMode" :categories="categories"
             :show="showAddModal" @close="showAddModal = false" @submit="handleAddItem">
         </add-item-modal>
+        <add-recipe-modal :show="showAddRecipeModal" :recipe-categories="recipeCategories"
+            @close="showAddRecipeModal = false" @submit="submitNewRecipe"
+            @add-category="addRecipeCategory">
+        </add-recipe-modal>
+        <import-url-modal :show="showImportUrlModal"
+            @close="showImportUrlModal = false" @import="showImportUrlModal = false">
+        </import-url-modal>
+        <!-- <footer class="ixiun-footer">
+            <a href="https://www.ixiun.com" target="_blank" rel="noopener noreferrer">
+                powered by <span>iXiun</span>
+            </a>
+        </footer> -->
+
+        <transition name="toast-slide">
+            <div class="delete-toast" v-if="deletedItemToast">
+                <span class="toast-msg"><i class="bi bi-trash3"></i> <strong>{{ deletedItemToast.item.name }}</strong>
+                    removed</span>
+                <button class="toast-undo" @click="undoDelete">Undo</button>
+                <button class="toast-close" @click="dismissToast"><i class="bi bi-x"></i></button>
+            </div>
+        </transition>
     </main>
     <script src="https://code.jquery.com/jquery-4.0.0.js"
         integrity="sha256-9fsHeVnKBvqh3FB2HYu7g2xseAZ5MlN6Kz/qnkASV8U=" crossorigin="anonymous"></script>
@@ -181,7 +524,6 @@
         src="https://cdnjs.cloudflare.com/ajax/libs/jqueryui-touch-punch/0.2.3/jquery.ui.touch-punch.min.js"></script>
     <script src="https://unpkg.com/masonry-layout@4/dist/masonry.pkgd.js"></script>
     <script src="/js/script.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- Vue Application -->
     <script type="module">

@@ -12,8 +12,6 @@ const ShopSection = {
 
     props: {
         sortedByCat: { type: Array, required: true },
-        addingCat: { type: Boolean, required: true },
-        invalidInput: { type: Boolean, required: true },
         categories: { type: Array, required: true },
         filteredShoppingList: { type: Array, required: true },
         saveState: { type: String, default: null },
@@ -32,10 +30,25 @@ const ShopSection = {
         return {
             organizeMode: false,
             showEmptyCats: false,
+            copied: false,
         };
     },
 
     methods: {
+        copyList() {
+            const lines = [];
+            this.sortedByCat.forEach(cat => {
+                if (cat.products.length === 0) return;
+                lines.push('--- ' + cat.name + ' ---');
+                cat.products.forEach(p => lines.push(p.name + ' x' + p.qty));
+            });
+            const text = lines.join('\n');
+            navigator.clipboard.writeText(text).then(() => {
+                this.copied = true;
+                setTimeout(() => { this.copied = false; }, 1800);
+            });
+        },
+
         toggleOrganizeMode() {
             if (!this.organizeMode) {
                 // Phase 1 — collapse item-lists, nothing moves
@@ -239,6 +252,9 @@ const ShopSection = {
                             <label for="check-all-off">Check All Items</label>
                         </div>
                         <span id="print-list"><i class="bi bi-printer"></i></span>
+                        <span id="copy-list" @click="copyList" :title="copied ? 'Copied!' : 'Copy list'">
+                            <i :class="copied ? 'bi bi-clipboard-check' : 'bi bi-clipboard'"></i>
+                        </span>
                     </div>
                     <transition name="toolbar-btn">
                         <button v-if="hasBought && !organizeMode" class="add-to-pantry-btn" @click="$emit('add-to-pantry')">
@@ -247,7 +263,7 @@ const ShopSection = {
                     </transition>
                 </div>
                 <button id="addItemBtn" @click="$emit('add-item')">
-                    <i class="bi bi-plus-lg"></i>Item
+                    <i class="bi bi-plus-lg"></i>Add Item
                 </button>
             </div>
 
@@ -257,10 +273,7 @@ const ShopSection = {
                 <div class="shopping-list" :class="{ 'organize-active': organizeMode }">
                     <div class="organize-header" v-if="showEmptyCats">
                         <h3>Categories</h3>
-                        <i class="bi bi-plus-lg icon-spin"
-                            v-if="!addingCat"
-                            @click="$emit('add-category')">
-                        </i>
+                        <i class="bi bi-plus-lg icon-spin" @click="$emit('add-category')"></i>
                     </div>
                     <div class="grid" id="grocery-grid">
                         <grid-item
@@ -274,14 +287,11 @@ const ShopSection = {
                             :confirm-label="confirmLabel"
                             :organize-mode="organizeMode"
                             :show-empty-cats="showEmptyCats"
-                            :adding-cat="addingCat"
-                            :invalid-input="invalidInput"
                             :selected-category-grocery="selectedCategoryGrocery"
                             :is-desktop="isDesktop"
                             :is-mobile="isMobile"
                             :units="units"
                             @select-category="$emit('select-category', $event)"
-                            @end-adding-cat="$emit('end-adding-cat', $event)"
                             @edit-category="$emit('edit-category', $event)"
                             @change-save-state="$emit('change-save-state', $event)"
                             @update-move-category="$emit('update-move-category', $event)"
